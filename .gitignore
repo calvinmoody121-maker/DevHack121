@@ -1,0 +1,8 @@
+node_modules/
+data/app.db
+.env
+.DS_Store
+test-results/
+coverage/
+playwright-report/
+.npm

@@ -1,0 +1,10 @@
+{
+  "profiles": [
+    { "id": "u1", "name": "Alex", "age": 28, "bio": "Loves coffee and hiking.", "avatar": "https://i.pravatar.cc/150?img=1" },
+    { "id": "u2", "name": "Sam", "age": 25, "bio": "Artist and cat person.", "avatar": "https://i.pravatar.cc/150?img=2" },
+    { "id": "u3", "name": "Jordan", "age": 30, "bio": "Tech lead, runner.", "avatar": "https://i.pravatar.cc/150?img=3" },
+    { "id": "u4", "name": "Taylor", "age": 27, "bio": "Foodie and traveler.", "avatar": "https://i.pravatar.cc/150?img=4" }
+  ],
+  "actions": [],
+  "matches": []
+}

@@ -1,0 +1,434 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tinder-like Prototype</title>
+    <style>
+      :root{
+        --card-w:360px;
+        --accent:#ff6b81;
+        --muted:#6b7280;
+        --c1:#0ea5a8; --c2:#7c3aed; --c3:#ef4444; --c4:#f59e0b; --c5:#10b981;
+        --c6:#06b6d4; --c7:#8b5cf6; --c8:#ef6570; --c9:#f97316; --c10:#34d399;
+        --c11:#60a5fa; --c12:#f472b6; --c13:#a3e635; --c14:#f43f5e; --c15:#38bdf8;
+      }
+      *{box-sizing:border-box}
+      body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:linear-gradient(180deg,#f3f4f6,#eef2ff)}
+      .card{width:var(--card-w);background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(16,24,40,.12);padding:14px}
+      .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+      .userInfo{font-size:13px;color:var(--muted)}
+      select{padding:6px;border-radius:8px;border:1px solid #e6e9ef}
+      .tabs{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+      .tabs button{background:transparent;border:1px solid transparent;padding:8px 12px;border-radius:8px;cursor:pointer}
+      .tabs button.active{background:#f8fafc;border-color:#e6e9ef}
+
+      .profile{position:relative;overflow:hidden;border-radius:10px}
+      .profile img{width:100%;height:360px;object-fit:cover;border-radius:8px;display:block;transition:transform .35s ease,opacity .25s}
+      .meta{padding:10px;text-align:left}
+      .name{font-size:18px;font-weight:600}
+      .bio{color:var(--muted);font-size:13px;margin-top:6px}
+
+      .counter{font-size:12px;color:var(--muted);text-align:right;margin-top:6px}
+
+      .actions{display:flex;gap:12px;margin-top:12px;justify-content:center}
+      .btn{padding:10px 16px;border-radius:999px;border:0;cursor:pointer;font-weight:600}
+      .btn:disabled{opacity:.5;cursor:not-allowed}
+      .pass{background:#f3f4f6;color:#111}
+      .like{background:var(--accent);color:#fff}
+
+      .matchesList button{display:block;width:100%;text-align:left;padding:8px;border-radius:8px;border:1px solid #f0f0f0;background:#fff;margin-bottom:8px}
+
+      .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#111;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,.2);display:none}
+
+  /* like animation */
+  .liked-anim{animation:likedAnim .6s ease forwards}
+  @keyframes likedAnim{0%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.85}100%{transform:scale(1);opacity:1}}
+
+      .fade-in{animation:fadeIn .28s ease}
+      @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    </style>
+  </head>
+  <body>
+    <div class="card" id="card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
+        <button id="themeBtn" style="font-size:12px;padding:6px;border-radius:8px">Theme</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>Current: <strong id="currentUser">...</strong></div>
+        <select id="userSelect" aria-label="Switch user"></select>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:8px;justify-content:center">
+        <button id="tabSwipe">Swipe</button>
+        <button id="tabMatches">Matches</button>
+      </div>
+
+      <div id="swipeView">
+        <div id="content"><div class="profile"><img id="avatar" src="" alt="profile" /><div class="meta"><div class="name" id="pname"></div><div class="bio" id="pbio"></div></div></div></div>
+        <div class="counter" id="counter"> </div>
+        <div class="actions" id="actions" style="display:none">
+          <button class="btn like" id="like" aria-label="Like">⟲ Like</button>
+          <button class="btn pass" id="pass" aria-label="Pass">✕ Dislike</button>
+          <button class="btn" id="heart" aria-label="Favorite">💖</button>
+        </div>
+      </div>
+
+      <div id="matchesView" style="display:none">
+  <div style="margin-bottom:8px;text-align:center"><button id="likedGalleryBtn">Liked Gallery</button></div>
+        <div id="matchesList" class="matchesList">Loading matches…</div>
+        <div id="chat" style="display:none;margin-top:8px;text-align:left">
+          <div id="messages" style="height:120px;overflow:auto;border:1px solid #eee;padding:8px;border-radius:6px;background:#fafafa"></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="msgInput" placeholder="Write a message" style="flex:1;padding:8px;border-radius:6px;border:1px solid #ddd" />
+            <button id="sendMsg">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Theme drawer -->
+    <div id="themeDrawer" style="position:fixed;right:16px;top:80px;background:#fff;border:1px solid #eee;padding:12px;border-radius:8px;box-shadow:0 10px 30px rgba(2,6,23,.08);display:none;z-index:200">
+      <div style="font-weight:600;margin-bottom:8px">Customize colors</div>
+      <div id="colorInputs" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+        <button id="resetTheme">Reset</button>
+        <button id="closeTheme">Close</button>
+      </div>
+    </div>
+
+    <!-- Liked gallery modal -->
+    <div id="likedModal" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:12px;border-radius:10px;box-shadow:0 14px 40px rgba(2,6,23,.18);display:none;z-index:300;width:80%;max-width:900px;max-height:80%;overflow:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Liked gallery</strong><button id="closeLiked">Close</button></div>
+      <div id="likedGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px"></div>
+    </div>
+
+    <script>
+  let profiles = [];
+  let itemsPage = 1;
+  let itemsLimit = 30;
+  let idx = 0;
+      let me = localStorage.getItem('me') || 'u1'; // current user id (persisted)
+      let isProcessing = false;
+  let viewStart = null;
+  let viewHeartbeatT = null;
+  let currentViewedId = null;
+
+      function setMe(id) {
+        me = id;
+        localStorage.setItem('me', id);
+        document.getElementById('currentUser').textContent = id;
+      }
+
+      function debounce(fn, wait=250){let t;return (...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),wait)}}
+
+  async function load() {
+        try {
+          // load items for swiping
+          const res = await fetch(`/api/items?page=${itemsPage}&limit=${itemsLimit}`).then(r=>r.json());
+          profiles = res.items || [];
+        } catch (err) {
+          document.getElementById('content').innerHTML = '<p style="color:#d00">Failed to load items</p>';
+          console.error(err); return;
+        }
+        idx = 0;
+        render();
+        // populate user switcher (users still come from profiles endpoint)
+        const users = await fetch('/api/profiles').then(r=>r.json());
+        const sel = document.getElementById('userSelect');
+        sel.innerHTML = '';
+        users.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id; opt.text = `${p.name} (${p.id})`;
+          sel.appendChild(opt);
+        });
+        sel.value = me;
+        document.getElementById('currentUser').textContent = me;
+        updateCounter();
+      }
+
+      async function loadMatches() {
+        const mv = document.getElementById('matchesView');
+        const list = document.getElementById('matchesList');
+        list.innerHTML = 'Loading...';
+        const res = await fetch(`/api/matches-details/${me}`).then(r=>r.json());
+        if (!res || res.length===0) { list.innerHTML = '<p>No matches yet</p>'; return }
+        list.innerHTML = '';
+        res.forEach(p => {
+          const btn = document.createElement('button');
+          btn.textContent = `${p.name} (${p.id})`;
+          btn.style.display='block'; btn.style.width='100%'; btn.style.marginBottom='6px';
+          btn.addEventListener('click', ()=> openChat(p.id));
+          list.appendChild(btn);
+        });
+      }
+
+      async function openChat(otherId) {
+        document.getElementById('chat').style.display='block';
+        const messagesEl = document.getElementById('messages');
+        messagesEl.innerHTML='Loading...';
+        try {
+          const rows = await fetch(`/api/messages/${me}/${otherId}`).then(r=>r.json());
+          messagesEl.innerHTML = rows.map(m=>`<div style="margin-bottom:6px"><strong>${m.fromId}</strong>: ${m.text}</div>`).join('');
+        } catch (err) {
+          messagesEl.innerHTML = '<div style="color:#d00">Failed to load messages</div>';
+        }
+        document.getElementById('sendMsg').onclick = async ()=>{
+          const input = document.getElementById('msgInput');
+          const text = input.value.trim();
+          if (!text) return;
+          document.getElementById('sendMsg').disabled = true;
+          try {
+            await fetch('/api/messages', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ fromId: me, toId: otherId, text }) });
+            input.value='';
+            openChat(otherId);
+          } catch (err) {
+            alert('Failed to send message');
+            console.error(err);
+          } finally { document.getElementById('sendMsg').disabled = false }
+        };
+      }
+
+      function updateCounter(){
+        const c = Math.max(0, profiles.length - idx - 1);
+        document.getElementById('counter').textContent = `${c} profile(s) left`;
+      }
+
+      function render() {
+        const elAvatar = document.getElementById('avatar');
+        const elName = document.getElementById('pname');
+        const elBio = document.getElementById('pbio');
+        const actions = document.getElementById('actions');
+        if (profiles.length === 0) { elName.textContent = 'No profiles'; elBio.textContent=''; elAvatar.src=''; actions.style.display='none'; return }
+        if (idx >= profiles.length) { elName.textContent = 'No more profiles'; elBio.textContent=''; elAvatar.src=''; actions.style.display='none'; updateCounter(); return }
+  const p = profiles[idx];
+  elAvatar.src = p.image || p.avatar; elAvatar.alt = p.title || p.name;
+  elName.textContent = p.title ? `${p.title} — ${p.brand}` : `${p.name}, ${p.age}`;
+  // show price (to the cent), tags, material/category and brief description when available
+  if (p.price) {
+    elBio.textContent = `$${Number(p.price).toFixed(2)} • ${p.tags || ''}${p.material ? ' • '+p.material : ''}${p.category ? ' • '+p.category : ''}`;
+  } else {
+    elBio.textContent = p.bio || (p.description ? p.description.substring(0,140) : '');
+  }
+        actions.style.display='flex';
+        updateCounter();
+  // start view timer
+  viewStart = Date.now();
+  currentViewedId = p.id;
+  // send initial view and start heartbeat every 5s
+  fetch('/api/view', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ fromId: me, toId: p.id, durationMs: 0 }) }).catch(()=>{});
+  if (viewHeartbeatT) clearInterval(viewHeartbeatT);
+  viewHeartbeatT = setInterval(()=>{
+    const duration = viewStart ? (Date.now() - viewStart) : 0;
+    fetch('/api/view', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ fromId: me, toId: p.id, durationMs: duration }) }).catch(()=>{});
+  }, 5000);
+      }
+
+  let send = debounce(async (action)=>{
+        if (isProcessing) return; isProcessing = true;
+        const target = profiles[idx];
+        // calculate view duration and report
+        try {
+          const duration = viewStart ? (Date.now() - viewStart) : 0;
+          // send final view duration
+          try {
+            if (navigator.sendBeacon) {
+              const payload = JSON.stringify({ fromId: me, toId: target.id, durationMs: duration });
+              navigator.sendBeacon('/api/view', payload);
+            } else {
+              await fetch('/api/view', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ fromId: me, toId: target.id, durationMs: duration }) });
+            }
+          } catch(e) { /* ignore */ }
+        } catch(e){}
+        document.getElementById('pass').disabled = true; document.getElementById('like').disabled = true;
+        try {
+              const res = await fetch('/api/actions', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ fromId: me, toId: target.id, action }) }).then(r=>r.json());
+          if (res.match) showToast("It's a match!");
+          idx++;
+        if (idx >= profiles.length - 5) {
+                // lazy-load next page
+                itemsPage++;
+                const more = await fetch(`/api/items?page=${itemsPage}&limit=${itemsLimit}`).then(r=>r.json());
+                profiles = profiles.concat(more.items || []);
+              }
+      // reset view timer for the next item
+          viewStart = Date.now();
+          currentViewedId = profiles[idx] ? profiles[idx].id : null;
+          render();
+        } catch (err) {
+          alert('Action failed');
+          console.error(err);
+        } finally {
+          isProcessing = false;
+          document.getElementById('pass').disabled = false; document.getElementById('like').disabled = false;
+        }
+      },200);
+
+      function showToast(text){
+        const t = document.getElementById('toast');
+        t.textContent = text; t.style.display='block'; t.classList.add('fade-in');
+        setTimeout(()=>{ t.style.display='none'; t.classList.remove('fade-in') },1800);
+      }
+
+    document.getElementById('pass').addEventListener('click', ()=>send('dislike'));
+  document.getElementById('like').addEventListener('click', ()=>send('like'));
+  document.getElementById('heart').addEventListener('click', ()=>send('heart'));
+  document.getElementById('userSelect').addEventListener('change', (e)=> setMe(e.target.value));
+
+  document.getElementById('tabSwipe').addEventListener('click', ()=>{ document.getElementById('swipeView').style.display='block'; document.getElementById('matchesView').style.display='none'; document.getElementById('tabSwipe').classList.add('active'); document.getElementById('tabMatches').classList.remove('active'); });
+  document.getElementById('tabMatches').addEventListener('click', ()=>{ document.getElementById('swipeView').style.display='none'; document.getElementById('matchesView').style.display='block'; document.getElementById('tabMatches').classList.add('active'); document.getElementById('tabSwipe').classList.remove('active'); loadMatches(); });
+
+  // add recommendations and favorites buttons in matches view
+  const recBtn = document.createElement('button'); recBtn.textContent='Recommendations'; recBtn.style.marginTop='8px';
+  const favBtn = document.createElement('button'); favBtn.textContent='Favorites'; favBtn.style.marginLeft='8px'; favBtn.style.marginTop='8px';
+  const galleryBtn = document.createElement('button'); galleryBtn.textContent='Gallery'; galleryBtn.style.marginLeft='8px'; galleryBtn.style.marginTop='8px';
+  const historyBtn = document.createElement('button'); historyBtn.textContent='History'; historyBtn.style.marginLeft='8px'; historyBtn.style.marginTop='8px';
+  const headerWrap = document.createElement('div'); headerWrap.style.display='flex'; headerWrap.style.justifyContent='center'; headerWrap.style.gap='8px';
+  recBtn.addEventListener('click', async ()=>{
+    document.getElementById('matchesList').innerHTML='Loading recommendations...';
+    try {
+      const recs = await fetch(`/api/recommendations/${me}`).then(r=>r.json());
+      document.getElementById('matchesList').innerHTML = '';
+      recs.slice(0,40).forEach(p=>{
+        const btn = document.createElement('button');
+        btn.textContent = `${p.title} — ${p.brand} ($${p.price})`;
+        btn.addEventListener('click', ()=>{ document.getElementById('swipeView').style.display='block'; document.getElementById('matchesView').style.display='none'; profiles=[p]; idx=0; render(); });
+        document.getElementById('matchesList').appendChild(btn);
+      });
+    } catch (err) { document.getElementById('matchesList').innerHTML='<p style="color:#d00">Failed to load recommendations</p>'; }
+  });
+  favBtn.addEventListener('click', async ()=>{
+    document.getElementById('matchesList').innerHTML='Loading favorites...';
+    try {
+      const favs = await fetch(`/api/favorites/${me}`).then(r=>r.json());
+      document.getElementById('matchesList').innerHTML = '';
+      favs.forEach(p=>{
+        const btn = document.createElement('button');
+        btn.textContent = `${p.title} — ${p.brand} ($${Number(p.price).toFixed(2)})`;
+        btn.addEventListener('click', ()=>{ document.getElementById('swipeView').style.display='block'; document.getElementById('matchesView').style.display='none'; profiles=[p]; idx=0; render(); });
+        document.getElementById('matchesList').appendChild(btn);
+      });
+    } catch (err) { document.getElementById('matchesList').innerHTML='<p style="color:#d00">Failed to load favorites</p>'; }
+  });
+  galleryBtn.addEventListener('click', async ()=>{
+    document.getElementById('matchesList').innerHTML='Loading gallery...';
+    try {
+      let page = 1; const limit = 100;
+      const container = document.getElementById('matchesList'); container.innerHTML='';
+      async function loadPage(){
+        container.innerHTML = container.innerHTML + '<div style="margin:8px">Loading page '+page+'...</div>';
+        const res = await fetch(`/api/all-items?page=${page}&limit=${limit}`).then(r=>r.json());
+        // remove loading indicator
+        container.innerHTML = '';
+        res.items.forEach(p=>{
+          const btn = document.createElement('button');
+          btn.textContent = `${p.title} — ${p.brand} ($${Number(p.price).toFixed(2)})`;
+          btn.addEventListener('click', ()=>{ document.getElementById('swipeView').style.display='block'; document.getElementById('matchesView').style.display='none'; profiles=[p]; idx=0; render(); });
+          container.appendChild(btn);
+        });
+        if (res.items.length === limit) {
+          const more = document.createElement('button'); more.textContent='Load more'; more.style.display='block'; more.style.margin='8px auto'; more.onclick = ()=>{ page++; more.remove(); loadPage(); };
+          container.appendChild(more);
+        }
+      }
+      loadPage();
+    } catch (err) { document.getElementById('matchesList').innerHTML='<p style="color:#d00">Failed to load gallery</p>'; }
+  });
+  historyBtn.addEventListener('click', async ()=>{
+    document.getElementById('matchesList').innerHTML='Loading history...';
+    try {
+      const res = await fetch(`/api/history/${me}`).then(r=>r.json());
+      document.getElementById('matchesList').innerHTML='';
+      const act = document.createElement('div');
+      res.actions.forEach(a=>{ const d = new Date(a.ts); const el = document.createElement('div'); el.style.padding='6px'; el.style.borderBottom='1px solid #f0f0f0'; el.innerHTML = `<strong>${a.action}</strong> ${a.toId} — ${d.toLocaleString()} ${a.meta?'<br/><small>'+a.meta+'</small>':''}`; act.appendChild(el); });
+      document.getElementById('matchesList').appendChild(act);
+    } catch (err) { document.getElementById('matchesList').innerHTML='<p style="color:#d00">Failed to load history</p>'; }
+  });
+
+  headerWrap.appendChild(recBtn); headerWrap.appendChild(favBtn);
+  headerWrap.appendChild(galleryBtn); headerWrap.appendChild(historyBtn);
+  document.getElementById('matchesView').prepend(headerWrap);
+
+  // keyboard shortcuts: ← like, → dislike, h heart, m open matches
+  window.addEventListener('keydown', (e)=>{
+    if (e.key === 'ArrowLeft') send('like');
+    if (e.key === 'ArrowRight') send('dislike');
+    if (e.key.toLowerCase() === 'h') send('heart');
+    if (e.key.toLowerCase() === 'm') document.getElementById('tabMatches').click();
+  });
+
+  // toast element
+  const toast = document.createElement('div'); toast.id = 'toast'; toast.className='toast'; document.body.appendChild(toast);
+
+  load();
+  // Theme drawer logic
+  const themeBtn = document.getElementById('themeBtn');
+  const themeDrawer = document.getElementById('themeDrawer');
+  const colorInputs = document.getElementById('colorInputs');
+  const resetTheme = document.getElementById('resetTheme');
+  const closeTheme = document.getElementById('closeTheme');
+  const likedModal = document.getElementById('likedModal');
+  const likedGrid = document.getElementById('likedGrid');
+  const likedGalleryBtn = document.getElementById('likedGalleryBtn');
+  const closeLiked = document.getElementById('closeLiked');
+
+  const colorVars = ['--accent','--muted','--c1','--c2','--c3','--c4','--c5','--c6','--c7','--c8','--c9','--c10','--c11','--c12','--c13'];
+
+  function openTheme(){ themeDrawer.style.display='block'; colorInputs.innerHTML='';
+    colorVars.forEach((v,i)=>{
+      const wrapper = document.createElement('div');
+      const inp = document.createElement('input'); inp.type='color'; inp.value = getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#ffffff';
+      inp.addEventListener('input', ()=>{ document.documentElement.style.setProperty(v, inp.value); localStorage.setItem('theme-'+v, inp.value); });
+      wrapper.appendChild(inp); const lbl = document.createElement('div'); lbl.style.fontSize='11px'; lbl.textContent=v; wrapper.appendChild(lbl);
+      colorInputs.appendChild(wrapper);
+    });
+  }
+
+  function loadTheme(){ colorVars.forEach(v=>{ const val = localStorage.getItem('theme-'+v); if(val) document.documentElement.style.setProperty(v,val); }); }
+  loadTheme();
+
+  themeBtn.addEventListener('click', ()=> openTheme());
+  closeTheme.addEventListener('click', ()=> themeDrawer.style.display='none');
+  resetTheme.addEventListener('click', ()=>{ colorVars.forEach(v=>{ localStorage.removeItem('theme-'+v); document.documentElement.style.removeProperty(v); }); themeDrawer.style.display='none'; });
+
+  // liked gallery
+  likedGalleryBtn.addEventListener('click', async ()=>{
+    likedModal.style.display='block'; likedGrid.innerHTML='Loading...';
+    try{
+      const favs = await fetch(`/api/favorites/${me}`).then(r=>r.json());
+      likedGrid.innerHTML='';
+        favs.forEach(p=>{
+        const card = document.createElement('div'); card.style.border='1px solid #eee'; card.style.padding='6px'; card.style.borderRadius='8px';
+  const desc = p.description ? `<div style="color:#444;font-size:13px;margin-top:6px">${p.description}</div>` : '';
+  card.innerHTML = `<img src="${p.image}" style="width:100%;height:120px;object-fit:cover;border-radius:6px"><div style="font-weight:600;margin-top:6px">${p.title}</div><div style="color:#666;font-size:13px">${p.brand} — $${Number(p.price).toFixed(2)}${p.material ? ' • '+p.material : ''}${p.category ? ' • '+p.category : ''}</div>${desc}<div style="margin-top:6px"><a href="${p.storeUrl||'#'}" target="_blank" rel="noopener">Buy</a></div>`;
+        likedGrid.appendChild(card);
+      });
+    }catch(e){ likedGrid.innerHTML='<div style="color:#d00">Failed to load</div>'; }
+  });
+  closeLiked.addEventListener('click', ()=> likedModal.style.display='none');
+
+  // apply like animation when send('like'|'heart') triggers
+  const origSend = send;
+  send = async (action) => {
+    const targetImg = document.getElementById('avatar');
+    if (action === 'like' || action === 'heart') {
+      targetImg.classList.add('liked-anim');
+      setTimeout(()=> targetImg.classList.remove('liked-anim'), 700);
+    }
+    return origSend(action);
+  };
+
+  // on page unload, send final view duration if any
+  window.addEventListener('beforeunload', ()=>{
+    try {
+      if (currentViewedId && viewStart) {
+        const duration = Date.now() - viewStart;
+        const payload = JSON.stringify({ fromId: me, toId: currentViewedId, durationMs: duration });
+        if (navigator.sendBeacon) navigator.sendBeacon('/api/view', payload);
+        else navigator.fetch('/api/view', { method:'POST', headers:{'content-type':'application/json'}, body: payload });
+      }
+    } catch(e){}
+  });
+    </script>
+  </body>
+  </html>
